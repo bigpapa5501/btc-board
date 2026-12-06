@@ -60,7 +60,7 @@
   var COLS = 12;
   // flap speed: HALF ms per half-flip (a full flap is 2x). ?slow=10 slows everything for testing.
   var m = /[?&]slow=([0-9.]+)/.exec(location.search);
-  var HALF = 100 * (m ? parseFloat(m[1]) : 1);
+  var HALF = 70 * (m ? parseFloat(m[1]) : 1);
   var CHARS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$%.,:+-/";
   var board = document.getElementById("board");
   var rows = [];   // each: {el, tiles:[{el,ch}], cls}
@@ -129,6 +129,9 @@
     tile.busy = true;
     var i = CHARS.indexOf(tile.ch); if (i < 0) i = 0;
     var next = CHARS.charAt((i + 1) % CHARS.length);
+    var isD = function (c) { return c >= "0" && c <= "9"; };
+    // number to number: spin the digits only, like a real drum (9 rolls to 0)
+    if (isD(tile.ch) && isD(tile.target)) next = String.fromCharCode((tile.ch.charCodeAt(0) - 47) % 10 + 48);
     flipOnce(tile, next, function () { tile.busy = false; stepTo(tile); });
   }
   var baseW = 600, baseTh = 60;
@@ -160,7 +163,6 @@
       if (i >= n) { if (!t.busy) setFace(t, " "); continue; }
       var ci = CHARS.indexOf(t.ch), ti = CHARS.indexOf(ch), len = CHARS.length;
       if (ci < 0) ci = 0;
-      if (!t.busy && (ti - ci + len) % len > 6) setFace(t, CHARS.charAt((ti - 6 + len) % len));
       (function (tile, delay) { setTimeout(function () { stepTo(tile); }, delay); })(t, i * 30);
     }
   }
@@ -262,7 +264,22 @@
   window.addEventListener("orientationchange", function () { setTimeout(size, 200); });
   render(); loadPrice(); loadBlock(); loadFees();
   setInterval(render, 10000);
-  setInterval(nextScreen, 8000);
+  // hold each screen for HOLD ms after the last tile stops flipping, then move on
+  var HOLD = 8000, settledAt = 0;
+  function allSettled() {
+    for (var r = 0; r < rows.length; r++)
+      for (var c = 0; c < COLS; c++) {
+        var t = rows[r].tiles[c];
+        if (t.busy || t.ch !== t.target) return false;
+      }
+    return true;
+  }
+  setInterval(function () {
+    var now = new Date().getTime();
+    if (!allSettled()) { settledAt = 0; return; }
+    if (!settledAt) { settledAt = now; return; }
+    if (now - settledAt >= HOLD) { settledAt = 0; nextScreen(); }
+  }, 250);
   setInterval(loadPrice, 60000);
   setInterval(loadBlock, 30000);
   setInterval(loadFees, 60000);
