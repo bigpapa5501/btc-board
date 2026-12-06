@@ -222,9 +222,9 @@
       setRow(r3, ago(), "");
     } else if (screen === 3) {
       setRow(r1, "FEES SAT/VB", "");
-      setRow(r2, lr("FAST", String(state.fast)), "");
-      setRow(r3, lr("30 MIN", String(state.mid)), "");
-      setRow(r4, lr("1 HOUR", String(state.slow)), "");
+      setRow(r2, lr("FAST", fee(state.fast)), "");
+      setRow(r3, lr("30 MIN", fee(state.mid)), "");
+      setRow(r4, lr("1 HOUR", fee(state.slow)), "");
     } else {
       var left = HALVING - state.height;
       setRow(r1, "HALVING IN", "");
@@ -246,11 +246,12 @@
     if (switching) return;
     var n = 5, i = screen;
     for (var k = 0; k < n; k++) { i = (i + 1) % n; if (ready(i)) break; }
-    if (i === 1) {
-      // fresh price every time the Bitcoin screen is about to show, so the change is vs. the last visit
+    var loader = (i === 1) ? loadPrice : (i === 2) ? loadBlock : (i === 3) ? loadFees : null;
+    if (loader) {
+      // fresh data every time a screen is about to show (price change is vs. the last visit)
       switching = true;
-      var done = false, go = function () { if (!done) { done = true; showScreen(1); } };
-      loadPrice(go);
+      var done = false, go = function () { if (!done) { done = true; showScreen(i); } };
+      loader(go);
       setTimeout(go, 7000);
     } else showScreen(i);
   }
@@ -272,14 +273,23 @@
         get("https://mempool.space/api/v1/prices", function (p) { apply(p.USD); }, function () { if (then) then(); });
       });
   }
-  function loadBlock() {
+  function loadBlock(then) {
     get("https://mempool.space/api/v1/blocks", function (b) {
-      state.height = b[0].height; state.tipTime = b[0].timestamp; render();
+      state.height = b[0].height; state.tipTime = b[0].timestamp;
+      if (then) then(); else render();
+    }, function () { if (then) then(); });
+  }
+  // fees in sat/vB with decimals (the whole-number feed shows 1 whenever the network is quiet)
+  function loadFees(then) {
+    var apply = function (f) {
+      state.fast = f.fastestFee; state.mid = f.halfHourFee; state.slow = f.hourFee;
+      if (then) then(); else render();
+    };
+    get("https://mempool.space/api/v1/fees/precise", apply, function () {
+      get("https://mempool.space/api/v1/fees/recommended", apply, function () { if (then) then(); });
     });
   }
-  function loadFees() {
-    get("https://mempool.space/api/v1/fees/recommended", function (f) { state.fast = f.fastestFee; state.mid = f.halfHourFee; state.slow = f.hourFee; render(); });
-  }
+  function fee(x) { return x >= 10 ? String(Math.round(x)) : x.toFixed(1); }
 
   build();
   window.addEventListener("resize", size);
