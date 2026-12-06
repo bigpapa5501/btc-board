@@ -169,12 +169,15 @@
   function R(id) { for (var i = 0; i < rows.length; i++) if (rows[i].id === id) return rows[i]; }
 
   function commas(n) { return String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ","); }
-  function get(url, cb) {
+  function get(url, cb, fail) {
     var x = new XMLHttpRequest();
-    x.open("GET", url, true); x.timeout = 15000;
+    x.open("GET", url, true); x.timeout = 6000;
     x.onreadystatechange = function () {
       if (x.readyState !== 4) return;
-      if (x.status === 200) { try { cb(JSON.parse(x.responseText)); state.lastOk = new Date().getTime(); } catch (e) {} }
+      if (x.status === 200) {
+        try { cb(JSON.parse(x.responseText)); state.lastOk = new Date().getTime(); return; } catch (e) {}
+      }
+      if (fail) fail();
     };
     x.send();
   }
@@ -212,7 +215,7 @@
       if (state.tick && new Date().getTime() < state.flashUntil) cc += " flash";
       setRow(r1, "BITCOIN", "orange");
       setRow(r2, "$" + commas(state.price), "orange");
-      setRow(r3, dl === undefined ? "WATCHING" : (dl === 0 ? "NO CHANGE" : (dl > 0 ? "+$" : "-$") + commas(Math.abs(dl)) + "/MIN"), cc);
+      setRow(r3, dl === undefined ? "WATCHING" : (Math.round(dl) === 0 ? "NO CHANGE" : (dl > 0 ? "UP $" : "DOWN $") + commas(Math.abs(dl))), cc);
     } else if (screen === 2) {
       setRow(r1, "BLOCK", "");
       setRow(r2, commas(state.height), "");
@@ -231,24 +234,43 @@
     var stale = state.lastOk && (d.getTime() - state.lastOk > 300000);
     board.className = stale ? "dim" : "";
   }
-  function nextScreen() {
-    var n = 5, i = screen;
-    for (var k = 0; k < n; k++) { i = (i + 1) % n; if (ready(i)) break; }
+  var switching = false;
+  function showScreen(i) {
     screen = i;
     size();
     if (screen === 1 && state.tick) { state.flashUntil = new Date().getTime() + 3200; setTimeout(render, 3300); }
     render();
+    switching = false;
+  }
+  function nextScreen() {
+    if (switching) return;
+    var n = 5, i = screen;
+    for (var k = 0; k < n; k++) { i = (i + 1) % n; if (ready(i)) break; }
+    if (i === 1) {
+      // fresh price every time the Bitcoin screen is about to show, so the change is vs. the last visit
+      switching = true;
+      var done = false, go = function () { if (!done) { done = true; showScreen(1); } };
+      loadPrice(go);
+      setTimeout(go, 7000);
+    } else showScreen(i);
   }
 
-  function loadPrice() {
-    get("https://mempool.space/api/v1/prices", function (p) {
+  // live trade price (Coinbase); mempool.space is the backup. mempool's price lags and only moves in steps.
+  function loadPrice(then) {
+    var apply = function (p) {
       var old = state.price;
-      if (old !== null) state.delta = p.USD - old;
-      if (old !== null) state.tick = p.USD > old ? "up" : (p.USD < old ? "down" : "");
-      state.price = p.USD; render();
-    });
-    get("https://api.coingecko.com/api/v3/simple/price?ids=bitcoin&vs_currencies=usd&include_24hr_change=true",
-      function (r) { state.change = r.bitcoin.usd_24h_change; render(); });
+      if (old !== null) {
+        state.delta = p - old;
+        state.tick = Math.round(p - old) > 0 ? "up" : (Math.round(p - old) < 0 ? "down" : "");
+      }
+      state.price = p;
+      if (then) then(); else render();
+    };
+    get("https://api.exchange.coinbase.com/products/BTC-USD/ticker",
+      function (r) { apply(parseFloat(r.price)); },
+      function () {
+        get("https://mempool.space/api/v1/prices", function (p) { apply(p.USD); }, function () { if (then) then(); });
+      });
   }
   function loadBlock() {
     get("https://mempool.space/api/v1/blocks", function (b) {
@@ -280,7 +302,6 @@
     if (!settledAt) { settledAt = now; return; }
     if (now - settledAt >= HOLD) { settledAt = 0; nextScreen(); }
   }, 250);
-  setInterval(loadPrice, 60000);
   setInterval(loadBlock, 30000);
   setInterval(loadFees, 60000);
 })();
