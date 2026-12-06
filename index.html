@@ -28,17 +28,17 @@
   .bot span { top: -100%; }
   .flipTop { top: 0; z-index: 3; -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%;
     border-radius: 5px 5px 0 0; border-bottom: 1px solid #000; box-sizing: border-box;
-    -webkit-animation: ft 0.05s linear forwards; animation: ft 0.05s linear forwards; }
+    -webkit-animation: ft var(--half, 100ms) ease-in forwards; animation: ft var(--half, 100ms) ease-in forwards; }
   .flipBot { bottom: 0; z-index: 2; -webkit-transform-origin: 50% 0; transform-origin: 50% 0;
     border-radius: 0 0 5px 5px; background: #19191b;
     -webkit-transform: rotateX(90deg); transform: rotateX(90deg);
-    -webkit-animation: fb 0.05s linear 0.05s forwards; animation: fb 0.05s linear 0.05s forwards; }
+    -webkit-animation: fb var(--half, 100ms) ease-out var(--half, 100ms) forwards; animation: fb var(--half, 100ms) ease-out var(--half, 100ms) forwards; }
   .flipBot span { top: -100%; }
   .flipTop span { top: 0; }
-  @-webkit-keyframes ft { from { -webkit-transform: rotateX(0); } to { -webkit-transform: rotateX(-90deg); } }
-  @keyframes ft { from { transform: rotateX(0); } to { transform: rotateX(-90deg); } }
-  @-webkit-keyframes fb { from { -webkit-transform: rotateX(90deg); } to { -webkit-transform: rotateX(0); } }
-  @keyframes fb { from { transform: rotateX(90deg); } to { transform: rotateX(0); } }
+  @-webkit-keyframes ft { from { -webkit-transform: rotateX(0); background-color: #1c1c1e; } to { -webkit-transform: rotateX(-90deg); background-color: #000; } }
+  @keyframes ft { from { transform: rotateX(0); background-color: #1c1c1e; } to { transform: rotateX(-90deg); background-color: #000; } }
+  @-webkit-keyframes fb { from { -webkit-transform: rotateX(90deg); background-color: #000; } to { -webkit-transform: rotateX(0); background-color: #19191b; } }
+  @keyframes fb { from { transform: rotateX(90deg); background-color: #000; } to { transform: rotateX(0); background-color: #19191b; } }
   /* hinge line across the middle */
   .tile:after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: 2px; margin-top: -1px;
     background: #000; z-index: 5; }
@@ -58,6 +58,9 @@
 <script>
 (function () {
   var COLS = 12;
+  // flap speed: HALF ms per half-flip (a full flap is 2x). ?slow=10 slows everything for testing.
+  var m = /[?&]slow=([0-9.]+)/.exec(location.search);
+  var HALF = 100 * (m ? parseFloat(m[1]) : 1);
   var CHARS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$%.,:+-/";
   var board = document.getElementById("board");
   var rows = [];   // each: {el, tiles:[{el,ch}], cls}
@@ -81,6 +84,7 @@
     return { el: el, ch: " ", busy: false, target: " ", timer: null };
   }
   function build() {
+    board.style.setProperty("--half", HALF + "ms");
     for (var i = 0; i < LAYOUT.length; i++) {
       var r = document.createElement("div");
       r.className = "row " + LAYOUT[i].cls + (LAYOUT[i].sep ? " sep" : "");
@@ -117,7 +121,7 @@
     tile.el.innerHTML =
       halfHtml("top", next) + halfHtml("bot", old) +
       halfHtml("flipTop", old) + halfHtml("flipBot", next);
-    setTimeout(function () { setFace(tile, next); done(); }, 110);
+    setTimeout(function () { setFace(tile, next); done(); }, HALF * 2 + 10);
   }
   function stepTo(tile) {
     if (tile.busy) return;
@@ -156,7 +160,7 @@
       if (i >= n) { if (!t.busy) setFace(t, " "); continue; }
       var ci = CHARS.indexOf(t.ch), ti = CHARS.indexOf(ch), len = CHARS.length;
       if (ci < 0) ci = 0;
-      if (!t.busy && (ti - ci + len) % len > 8) setFace(t, CHARS.charAt((ti - 8 + len) % len));
+      if (!t.busy && (ti - ci + len) % len > 6) setFace(t, CHARS.charAt((ti - 6 + len) % len));
       (function (tile, delay) { setTimeout(function () { stepTo(tile); }, delay); })(t, i * 30);
     }
   }
