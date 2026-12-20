@@ -20,7 +20,7 @@
   .row.sep { margin-bottom: calc(var(--gap, 6px) * 3 + 22px); }
   .tile { position: relative; display: inline-block; vertical-align: top;
     width: var(--tw, 40px); height: var(--th, 60px); margin: 0 var(--tm, 2px);
-    -webkit-perspective: 500px; perspective: 500px; }
+    -webkit-perspective: 420px; perspective: 420px; -webkit-transform-style: preserve-3d; }
   .half { position: absolute; left: 0; width: 100%; height: 50%; overflow: hidden;
     background-color: #3c3f30;
     background-image: linear-gradient(rgba(255,255,255,.10), rgba(0,0,0,.28)),
@@ -34,10 +34,10 @@
   .bot { bottom: 0; border-radius: 0 0 7px 7px; background-color: #2f3125; }
   .top span { top: 0; }
   .bot span { top: -100%; }
-  .flipTop { top: 0; z-index: 3; -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%;
+  .flipTop { top: 0; z-index: 3; -webkit-transform: translateZ(0); box-shadow: 0 6px 10px rgba(0,0,0,.6); -webkit-transform-origin: 50% 100%; transform-origin: 50% 100%;
     border-radius: 7px 7px 0 0; border-bottom: 2px solid #050403; box-sizing: border-box;
     -webkit-animation: ft var(--half, 100ms) ease-in forwards; animation: ft var(--half, 100ms) ease-in forwards; }
-  .flipBot { bottom: 0; z-index: 2; -webkit-transform-origin: 50% 0; transform-origin: 50% 0;
+  .flipBot { bottom: 0; z-index: 4; box-shadow: 0 -6px 10px rgba(0,0,0,.6); -webkit-transform-origin: 50% 0; transform-origin: 50% 0;
     border-radius: 0 0 7px 7px; background-color: #2f3125;
     -webkit-transform: rotateX(90deg); transform: rotateX(90deg);
     -webkit-animation: fb var(--half, 100ms) ease-out var(--half, 100ms) forwards; animation: fb var(--half, 100ms) ease-out var(--half, 100ms) forwards; }
@@ -70,7 +70,7 @@
   var COLS = 12;
   // flap speed: HALF ms per half-flip (a full flap is 2x). ?slow=10 slows everything for testing.
   var m = /[?&]slow=([0-9.]+)/.exec(location.search);
-  var HALF = 120 * (m ? parseFloat(m[1]) : 1);
+  var HALF = 190 * (m ? parseFloat(m[1]) : 1);
   var CHARS = " ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789$%.,:+-/";
   var board = document.getElementById("board");
   var rows = [];   // each: {el, tiles:[{el,ch}], cls}
