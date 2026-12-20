@@ -127,10 +127,11 @@
   }
   // one flap: old char folds down, new char revealed
   function flipOnce(tile, next, done) {
-    var old = tile.ch;
+    var old = tile.ch, force;
     tile.el.innerHTML =
       halfHtml("top", next) + halfHtml("bot", old) +
       halfHtml("flipTop", old) + halfHtml("flipBot", next);
+    force = tile.el.offsetWidth;
     setTimeout(function () { setFace(tile, next); done(); }, HALF * 2 + 10);
   }
   function stepTo(tile) {
@@ -141,7 +142,14 @@
     var next = CHARS.charAt((i + 1) % CHARS.length);
     var isD = function (c) { return c >= "0" && c <= "9"; };
     // number to number: spin the digits only, like a real drum (9 rolls to 0)
-    if (isD(tile.ch) && isD(tile.target)) next = String.fromCharCode((tile.ch.charCodeAt(0) - 47) % 10 + 48);
+    if (isD(tile.ch) && isD(tile.target)) {
+      var dd = (tile.target.charCodeAt(0) - tile.ch.charCodeAt(0) + 10) % 10;
+      next = String.fromCharCode((tile.ch.charCodeAt(0) - 48 + (dd > 2 ? dd - 2 : 1)) % 10 + 48);
+    } else {
+      var td = CHARS.indexOf(tile.target); if (td < 0) td = 0;
+      var d = (td - i + CHARS.length) % CHARS.length;
+      if (d > 2) next = CHARS.charAt((i + d - 2) % CHARS.length);
+    }
     flipOnce(tile, next, function () { tile.busy = false; stepTo(tile); });
   }
   var baseW = 600, baseTh = 60;
